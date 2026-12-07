@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}일일리포트{% endblock %}
+{% block page_title %}일일리포트{% endblock %}
+{% block nav_report_active %}active{% endblock %}
+{% block page_class %}page-report{% endblock %}
+
+{% block content %}
+<main class="main">
+  <div style="display:flex; gap:20px; align-items:flex-start;">
+
+    <!-- 입력 Form -->
+    <div class="form-card"
+         style="padding:20px; border:1px solid #ccc; border-radius:8px;
+                max-width:400px; flex-shrink:0; background:#fff;">
+      <form method="get" action="{% url 'report:report_page' %}"
+            style="display:flex; flex-direction:column; gap:10px; position:relative;">
+        <div style="position:relative;">
+          <label for="name">보호대상자</label><br>
+          <input id="name" name="name" type="text"
+                 value="{{ request.GET.name|default:'' }}"
+                 style="width:100%;" autocomplete="off"/>
+          <!-- 자동완성 리스트 -->
+          <ul id="name-list"
+              style="position:absolute; top:100%; left:0; right:0;
+                     background:#fff; border:1px solid #ccc; border-top:none;
+                     max-height:150px; overflow-y:auto; list-style:none;
+                     margin:0; padding:0; display:none; z-index:10;"></ul>
+        </div>
+
+        <div>
+          <label for="period">날짜 선택</label><br>
+          <input id="period" name="period" type="date"
+                 value="{{ request.GET.period|default:'' }}"
+                 style="width:100%;" />
+        </div>
+
+        <button type="submit" class="btn" style="align-self:flex-start;">리포트 생성</button>
+      </form>
+    </div>
+
+    <!-- AI 리포트 -->
+    {% if report %}
+    <div class="report-panel">
+      <h3 class="report-title">
+        {{ request.GET.period }} 일일 보고: {{ request.GET.name }}
+      </h3>
+
+      <div class="report-body">
+{{ report }}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</main>
+
+<style>
+  /* 리포트 패널: 화면에 맞춰 자동 확장, 텍스트 절대 잘림 방지 */
+  .report-panel {
+    flex: 1 1 auto;
+    max-height: 80vh;           /* 화면 기준 동적 높이 */
+    padding: 15px;
+    border: 1px solid #aaa;
+    border-radius: 8px;
+    background: #f9f9f9;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    overflow-y: auto;           /* 전체를 스크롤 가능 */
+  }
+
+  .report-title {
+    flex-shrink: 0;
+    margin: 0 0 10px 0;
+  }
+
+  .report-body {
+    white-space: pre-wrap;      /* 줄바꿈/공백 유지 */
+    font-family: inherit;
+    overflow-y: auto;           /* 내용만 스크롤 */
+    flex-grow: 1;
+    min-height: 0;
+    padding-right: 8px;
+  }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const nameInput = document.getElementById('name');
+  const nameList = document.getElementById('name-list');
+  let timeout = null;
+
+  // 자동완성 기능
+  nameInput.addEventListener('input', function() {
+    clearTimeout(timeout);
+    const query = nameInput.value.trim();
+    if (!query) {
+      nameList.style.display = 'none';
+      return;
+    }
+
+    timeout = setTimeout(() => {
+      fetch(`/report/autocomplete_name/?q=${encodeURIComponent(query)}`)
+        .then(res => res.json())
+        .then(data => {
+          nameList.innerHTML = '';
+          if (data.length === 0) {
+            nameList.style.display = 'none';
+            return;
+          }
+
+          data.forEach(name => {
+            const li = document.createElement('li');
+            li.textContent = name;
+            li.style.padding = '6px 10px';
+            li.style.cursor = 'pointer';
+            li.addEventListener('click', () => {
+              nameInput.value = name;
+              nameList.style.display = 'none';
+            });
+            li.addEventListener('mouseenter', () => li.style.background = '#f0f0f0');
+            li.addEventListener('mouseleave', () => li.style.background = '#fff');
+            nameList.appendChild(li);
+          });
+
+          nameList.style.display = 'block';
+        });
+    }, 200);
+  });
+
+  // input 밖 클릭 시 자동완성 닫기
+  document.addEventListener('click', (e) => {
+    if (!nameInput.contains(e.target) && !nameList.contains(e.target)) {
+      nameList.style.display = 'none';
+    }
+  });
+
+  // 날짜 선택 시 yyyy-mm-dd 포맷 유지
+  const periodInput = document.getElementById('period');
+  periodInput.addEventListener('change', function() {
+    const selectedDate = new Date(this.value);
+    if (!isNaN(selectedDate)) {
+      const yyyy = selectedDate.getFullYear();
+      const mm = String(selectedDate.getMonth() + 1).padStart(2, '0');
+      const dd = String(selectedDate.getDate()).padStart(2, '0');
+      this.value = `${yyyy}-${mm}-${dd}`;
+    }
+  });
+});
+</script>
+{% endblock %}

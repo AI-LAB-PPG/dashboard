@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Device Dashboard – {{ device_id }}</title>
+  <link rel="stylesheet" href="{% static 'apnea/css/dashboard.css' %}">
+  <script src="https://cdn.canvasjs.com/canvasjs.min.js"></script>
+  <style>
+    html, body { margin:0; padding:0; height:100%; overflow:hidden; }
+    #appRoot {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    /* 헤더 */
+    .header { flex: 0 0 auto; }
+
+    /* meta-bar */
+    .meta-bar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin: 6px 20px 0;
+        flex: 0 0 auto;
+    }
+    .pill { background:#f3f4f6; padding:4px 10px; border-radius:999px; font-size:12px; }
+
+    /* KPI 바 */
+    .kpis { flex: 0 0 auto; padding: 6px 20px; margin-bottom: 0; }
+
+    /* 메인 그리드: 남은 공간 전부 차지 */
+    .grid-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+        gap: 14px;
+        padding: 8px 20px 12px;
+        flex: 1;
+        min-height: 0;
+        align-items: stretch;
+    }
+    /* 왼쪽 */
+    .grid-left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+    }
+
+    /* 오른쪽 */
+    .grid-right {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+    }
+
+    /* 오른쪽 카드 */
+    .grid-right .card {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 10px;
+    }
+    .chart-box {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+    }
+
+    /* IMU 더 작게 */
+    .imu-section {
+    padding: 8px 14px;
+    flex: 0 0 auto;
+    }
+    .imu-title  { font-weight:700; font-size:12px; margin-bottom:4px; color:#374151; }
+    .imu-value  { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+    .imu-level  { font-size:18px; font-weight:800; letter-spacing:-0.5px; }
+    .imu-danger { font-size:12px; font-weight:600; }
+    .imu-ts     { font-size:11px; color:#6b7280; }
+
+    /* 하단: 지도 + 착용중 → flex:1로 남은 공간 전부 차지 */
+    .bottom-row {
+    display: flex;
+    gap: 12px;
+    flex: 1;          /* ← 남은 공간 전부 차지 */
+    min-height: 0;
+    }
+
+    /* 지도 */
+    .map-wrap {
+    flex: 1.4;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    }
+    .map-title { font-weight:700; font-size:13px; margin-bottom:8px; color:#374151; }
+    #map {
+    flex: 1;          /* ← 남은 공간 전부 차지 */
+    min-height: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    }
+
+    /* 착용중 */
+    .wear-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    }
+    #wearCard {
+    flex: 1;          /* ← 남은 공간 전부 차지 */
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    box-sizing: border-box;
+    text-align: center;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.08);
+    min-height: 0;
+    }
+    #wearCard .wear-card__top {
+    flex: 0 0 auto;
+    }
+    #wearCard .wear-card__bottom {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 8px 0;
+    min-height: 0;
+    }
+    #wearCard .wear-card__bottom > img {
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+    }
+    .wear-card__title  { font-size:12px; color:#6b7280; font-weight:600; margin-bottom:4px; }
+    .wear-card__status { font-size:24px; font-weight:700; margin-bottom:4px; }
+    .wear-card__meta   { font-size:10px; color:#4b5563; }
+
+    #wearCard.is-wear .wear-card__status { color:#10b981; }
+    #wearCard.is-off  .wear-card__status { color:#ef4444; }
+    #wearCard.is-unk  .wear-card__status { color:#9ca3af; }
+
+    /* 오른쪽 그래프 높이 */
+    .chart-box { width:100%; height:280px; }
+
+    /* Baseline과 착용 여부 카드의 높이를 동일하게 */
+    .grid-left > .bottom-row {
+        display: flex;
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+        align-items: stretch;
+    }
+
+    /* Baseline 하얀색 카드 */
+    .grid-left > .bottom-row > .baseline-panel {
+        flex: 1.4 1 0;
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        max-height: none;
+
+        display: flex;
+        flex-direction: column;
+
+        padding: 12px;
+        overflow: hidden;
+    }
+
+    /* Baseline 제목: 스크롤하지 않음 */
+    .grid-left .baseline-panel__header {
+        flex: 0 0 auto;
+        margin-bottom: 8px;
+    }
+
+    /* Baseline 목록만 내부 스크롤 */
+    .grid-left #baselineList {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+
+        flex: 1 1 0;
+        min-height: 0;
+        max-height: none;
+
+        overflow-y: auto;
+        overflow-x: hidden;
+          overscroll-behavior: contain;
+      }
+
+      /* 각 Baseline 항목은 줄어들지 않음 */
+      .grid-left #baselineList > * {
+          flex-shrink: 0;
+      }
+
+      /* 착용 여부 카드: 기존 레이아웃 유지 */
+      .grid-left > .bottom-row > #wearCard {
+          flex: 1 1 0;
+          min-width: 0;
+          min-height: 0;
+          height: auto;
+          max-height: none;
+      }
+            /* SOS 상단 경고 배너 */
+      #sosBanner.sos-banner {
+          display: flex;
+          align-items: center;
+          gap: 18px;
+          padding: 12px 24px;
+          background: #7a2420;
+          color: #fff;
+          flex: 0 0 auto;
+          min-width: 0;
+      }
+
+      #sosBanner[hidden] {
+          display: none !important;
+      }
+
+      .sos-banner__badge {
+          background: #fff;
+          color: #7a2420;
+          border-radius: 10px;
+          padding: 8px 16px;
+          font-size: 28px;
+          font-weight: 900;
+      }
+
+      .sos-banner__content {
+          flex: 1;
+          min-width: 0;
+      }
+
+      .sos-banner__title {
+          font-size: 20px;
+          font-weight: 800;
+      }
+
+      .sos-banner__detail {
+          font-size: 12px;
+          margin-top: 4px;
+          overflow-wrap: anywhere;
+      }
+
+      .sos-banner__time {
+          flex: 0 0 auto;
+          text-align: center;
+      }
+
+      .sos-banner__time-label {
+          font-size: 11px;
+      }
+
+      #sosElapsed {
+          font-size: 26px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+      }
+
+      .sos-banner__close {
+          flex: 0 0 auto;
+          border: none;
+          border-radius: 10px;
+          padding: 12px 18px;
+          background: #fff;
+          color: #7a2420;
+          font-weight: 800;
+          cursor: pointer;
+      }
+
+      .sos-banner__close:disabled {
+          opacity: 0.6;
+          cursor: wait;
+      }
+
+            /* 베이스라인 특징값 세로 표 */
+      .baseline-feature-table {
+          width: 100%;
+          margin-top: 10px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          overflow: hidden;
+          background: #ffffff;
+      }
+
+      .baseline-feature-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+          align-items: center;
+          gap: 6px;
+          padding: 8px 10px;
+          border-bottom: 1px solid #e5e7eb;
+          font-size: 11px;
+          color: #374151;
+      }
+
+      .baseline-feature-row:last-child {
+          border-bottom: none;
+      }
+
+      .baseline-feature-header {
+          background: #f3f4f6;
+          font-weight: 700;
+          color: #111827;
+      }
+
+      .baseline-feature-row span:first-child {
+          text-align: left;
+          overflow-wrap: anywhere;
+      }
+
+      .baseline-feature-row span:nth-child(2),
+      .baseline-feature-row span:nth-child(3) {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+      }
+
+      .baseline-info {
+          min-width: 0;
+          flex: 1;
+      }
+
+  </style>
+</head>
+<body>
+<div id="wearOverlay" class="wear-overlay"></div>
+    <!-- </div> 닫기 태그 -->
+<div class="wear-popup wear-popup--hidden" id="wearPopup">
+  <button class="wear-popup__close" id="wearPopupClose">✕</button>
+  <div class="wear-popup__inner">
+    <div class="wear-popup__row">
+      <span class="wear-popup__label">Baseline collection</span>
+      <span class="wear-popup__status" id="popupStatus">Running...</span>
+    </div>
+    <div class="wear-popup__text" id="popupText">Collecting 30s baseline data</div>
+    <div class="wear-popup__progress">
+      <div class="wear-popup__bar" id="popupBar" style="width:0%"></div>
+    </div>
+    <div class="wear-popup__counter" id="popupCounter">0 / 30s</div>
+  </div>
+</div>
+
+<div id="appRoot">
+
+  <!-- SOS 경고 배너 -->
+  <div id="sosBanner" class="sos-banner" role="alert" hidden>
+    <div class="sos-banner__badge">SOS</div>
+
+    <div class="sos-banner__content">
+      <div class="sos-banner__title">긴급 상황이 감지되었습니다</div>
+      <div id="sosBasisMain" class="sos-banner__detail">
+        SOS 발생
+      </div>
+      <div id="sosBasisSub" class="sos-banner__detail"></div>
+    </div>
+
+    <div class="sos-banner__time">
+      <div class="sos-banner__time-label">발생 후 경과 시간</div>
+      <div id="sosElapsed">00:00</div>
+    </div>
+
+    <button id="sosCloseBtn" class="sos-banner__close" type="button">
+      상황 종료
+    </button>
+  </div>
+
+  <header class="header">
+    <h1>Integrated Threat Monitor</h1>
+    <img class="logo" src="{% static 'apnea/image/logo.png' %}" alt="logo">
+  </header>
+
+  <div class="meta-bar">
+    <div class="pill"><b>User</b>: {{ protectee_name }}</div>
+    <div class="pill"><b>Device</b>: {{ device_id }}</div>
+  </div>
+
+    <div class="kpis">
+    <div class="kpi">
+        <span class="kpi-label">Baseline</span>
+        <span class="kpi-value" id="kpiBaseline">-</span>
+    </div>
+    <div class="kpi">
+        <span class="kpi-label">전송 딜레이</span>
+        <span class="kpi-value" id="delayText">-</span>
+    </div>
+    <div class="kpi-right">
+        <button id="btnStartNew">측정 시작</button>
+    </div>
+    </div>
+
+  <div class="grid-split">
+
+    <!-- 왼쪽 -->
+    <div class="grid-left">
+
+      <!-- IMU 위험 레벨 -->
+      <div id="imuCard" class="card imu-card">
+
+        <div class="imu-card__title">
+          물리적 위험 레벨
+        </div>
+
+        <div class="imu-card__top">
+
+          <div id="imuTile" class="imu-tile">
+            <div id="imuTileNum" class="imu-tile__num">
+              –
+            </div>
+
+            <div id="imuTileLabel" class="imu-tile__label">
+              데이터 없음
+            </div>
+          </div>
+
+          <div class="imu-scale">
+
+            <div class="imu-scale__title">
+              현재 단계
+            </div>
+
+            <ol id="imuScale" class="imu-scale__list"></ol>
+
+            <div id="imuDesc" class="imu-scale__desc"></div>
+
+            <div id="imuTs" class="imu-ts"></div>
+
+          </div>
+
+        </div>
+
+        <div class="imu-timeline">
+
+          <div id="imuBars" class="imu-timeline__bars"></div>
+
+        </div>
+
+      </div>
+
+      <!-- Baseline과 착용 상태를 좌우로 배치 -->
+      <div class="bottom-row">
+
+        <!-- Baseline -->
+        <div class="card baseline-panel">
+
+          <div class="baseline-panel__header">
+            <span class="baseline-panel__title">
+              Baseline
+            </span>
+            <span class="baseline-panel__sub">
+              추론에 사용할 기준 선택
+            </span>
+          </div>
+
+          <!-- 기존 main_device.js가 사용하는 ID 유지 -->
+          <div id="baselineList" class="baseline-list"></div>
+
+        </div>
+
+        <!-- 착용 상태 -->
+        <div id="wearCard" class="card wear-card is-unk">
+
+          <div class="wear-card__top">
+
+            <div class="wear-card__title">
+              탈부착 여부
+            </div>
+
+            <div
+              class="wear-card__status"
+              id="wearStatusText"
+            >
+              --
+            </div>
+
+            <div
+              class="wear-card__meta"
+              id="wearStatusMeta"
+            ></div>
+
+          </div>
+
+          <div class="wear-card__bottom">
+
+            <img
+              id="wearStateImage"
+              src="{% static 'apnea/image/loading.png' %}"
+              alt="wear state"
+            >
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 오른쪽: 그래프 2개 -->
+    <div class="grid-right">
+      <div class="card">
+        <div id="irHoldingChart" class="chart-box"></div>
+        <p id="irHoldingMeta" class="decision"></p>
+      </div>
+      <div class="card">
+        <div id="ppgRratio" class="chart-box"></div>
+      </div>
+    </div>
+
+  </div><!-- /grid-split -->
+
+</div>
+
+{{ items|json_script:"items-json" }}
+<script>
+  window.ITEMS          = JSON.parse(document.getElementById('items-json').textContent || '[]');
+  window.DASH_DEVICE_ID = "{{ device_id|escapejs }}";
+</script>
+<script type="module" src="{% static 'apnea/js/main_device.js' %}"></script>
+
+<script>
+(() => {
+    const deviceId = window.DASH_DEVICE_ID;
+
+    const banner = document.getElementById("sosBanner");
+    const main = document.getElementById("sosBasisMain");
+    const sub = document.getElementById("sosBasisSub");
+    const elapsed = document.getElementById("sosElapsed");
+    const closeBtn = document.getElementById("sosCloseBtn");
+
+    // 기존 백엔드 SOS API
+    const STATUS_URL = "/apnea/api/sos/status/";
+    const CLOSE_URL = "/apnea/api/sos/close/";
+
+    let activeSos = null;
+    let elapsedAtFetch = 0;
+    let fetchedAt = 0;
+    let polling = false;
+
+    function formatElapsed(seconds) {
+        const total = Math.max(0, Math.floor(seconds));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const secs = total % 60;
+
+        if (hours > 0) {
+            return [hours, minutes, secs]
+                .map(v => String(v).padStart(2, "0"))
+                .join(":");
+        }
+
+        return [minutes, secs]
+            .map(v => String(v).padStart(2, "0"))
+            .join(":");
+    }
+
+    function updateElapsed() {
+        if (!activeSos) return;
+
+        const passed = (Date.now() - fetchedAt) / 1000;
+        elapsed.textContent = formatElapsed(elapsedAtFetch + passed);
+    }
+
+    function hideBanner() {
+        activeSos = null;
+        banner.hidden = true;
+    }
+
+    async function pollSos() {
+        if (polling || closeBtn.disabled) return;
+        polling = true;
+
+        try {
+            const url = STATUS_URL
+                + "?device_id=" + encodeURIComponent(deviceId)
+                + "&t=" + Date.now();
+
+            const response = await fetch(url, {
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                throw new Error("SOS 상태 조회 실패: " + response.status);
+            }
+
+            const data = await response.json();
+
+            if (!data.ok) {
+                throw new Error(data.error || "SOS API 오류");
+            }
+
+            if (!data.active || !data.sos) {
+                hideBanner();
+                return;
+            }
+
+            activeSos = data.sos;
+            elapsedAtFetch = Number(data.sos.elapsed_sec) || 0;
+            fetchedAt = Date.now();
+
+            const imu = data.sos.imu_max_level;
+            const ppg = data.sos.ppg_max_level;
+
+            main.textContent = "SOS 발생";
+
+            const reasons = [];
+
+            if (imu !== null && imu !== undefined) {
+                reasons.push("IMU 위험 레벨: " + imu);
+            }
+
+            if (ppg !== null && ppg !== undefined) {
+                reasons.push("PPG 위험 레벨: " + ppg);
+            }
+
+            const occurred = data.sos.occurred_at
+                ? new Date(data.sos.occurred_at).toLocaleString("ko-KR")
+                : "";
+
+            sub.textContent = [
+                occurred,
+                ...reasons
+            ].filter(Boolean).join(" | ");
+
+            banner.hidden = false;
+            updateElapsed();
+
+        } catch (error) {
+            console.error("[SOS]", error);
+            // 통신 오류 시 기존 SOS 배너를 임의로 숨기지 않음
+        } finally {
+            polling = false;
+        }
+    }
+
+    closeBtn.addEventListener("click", async () => {
+        if (!activeSos || closeBtn.disabled) return;
+
+        const confirmed = window.confirm(
+            "SOS 상황을 종료하시겠습니까?"
+        );
+
+        if (!confirmed) return;
+
+        closeBtn.disabled = true;
+
+        try {
+            const response = await fetch(CLOSE_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    device_id: deviceId,
+                    incident_id: activeSos.incident_id
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error("SOS 종료 실패: " + response.status);
+            }
+
+            const data = await response.json();
+
+            if (!data.ok) {
+                throw new Error(data.error || "SOS 종료 실패");
+            }
+
+            hideBanner();
+
+        } catch (error) {
+            console.error("[SOS 종료]", error);
+            alert("SOS 상황을 종료하지 못했습니다.");
+        } finally {
+            closeBtn.disabled = false;
+            pollSos();
+        }
+    });
+
+    pollSos();
+
+    // 3초마다 SOS 상태 확인
+    setInterval(pollSos, 3000);
+
+    // 경과 시간은 1초마다 갱신
+    setInterval(updateElapsed, 1000);
+})();
+</script>
+
+</body>
+</html>

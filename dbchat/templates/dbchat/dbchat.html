@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}데이터 조회{% endblock %}
+{% block page_title %}데이터 조회{% endblock %}
+{% block nav_dbchat_active %}active{% endblock %}
+{% block page_class %}page-dbchat{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'dbchat/dbchat.css' %}">
+
+<div class="chat-wrap">
+  <!-- 왼쪽: 히스토리 -->
+  <aside class="chat-history">
+    <div class="history-head">
+      <span class="small">질문 히스토리</span>
+      <button id="new-thread-btn" class="small">+ 새 대화</button>
+    </div>
+    <div id="threads"></div>
+  </aside>
+
+  <!-- 오른쪽: 채팅 메인 -->
+  <section class="chat-main">
+    <div id="chat-messages" class="chat-messages"></div>
+
+    <form id="chat-form" class="chat-input">
+      {% csrf_token %}
+      <input type="text" id="question" placeholder="질문 입력" autocomplete="off" />
+      <button type="submit" title="보내기">▶</button>
+    </form>
+
+    <div class="small tip">
+      ※ 이 화면에서는 데이터 조건 검색 질문만 가능합니다.
+    </div>
+  </section>
+</div>
+
+<script src="{% static 'dbchat/dbchat.js' %}"></script>
+{% endblock %}
+

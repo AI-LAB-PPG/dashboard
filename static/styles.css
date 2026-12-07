@@ -1,0 +1,126 @@
+:root{
+  --sidebar-w:220px;
+  --accent:#0054A6;
+  --bg:#f7f7f8;
+}
+
+*{ box-sizing:border-box; }
+html,body{
+  margin:0;
+  height:100%;
+  font-family:system-ui,-apple-system,"Noto Sans KR",Arial;
+  background:var(--bg);
+  color:#111;
+}
+
+/* ===== 앱 레이아웃 ===== */
+.app{
+  display:flex;
+  height:100vh;     
+  overflow:hidden;   
+}
+
+/* 사이드바 */
+.sidebar{
+  width:var(--sidebar-w);
+  background:#fff;
+  border-right:1px solid #eee;
+}
+.logo{ font-weight:700; margin-bottom:24px; font-size:25px; padding-left:10px; }
+
+
+/* 링크/비활성 항목 */
+.sidebar nav a,
+.sidebar nav .nav-disabled{
+  display:flex;                 /* 이미지+텍스트 나란히 정렬 */
+  align-items:left;
+  padding:10px 12px;
+  margin-bottom:10px;
+  border-radius:10px;
+  text-decoration:none;
+  color:#616161;                   
+  transition:background .2s;
+  width:100%;
+}
+.sidebar nav a:hover{ background:#f7f7f8; }
+.sidebar nav a.active{ background:#0054A6; color:#fff; font-weight:700; }
+.nav-disabled{ color:#aaa; cursor:not-allowed; }
+
+/* 글자 이펙트 시 세로쌓임 방지 + 공백 보존 */
+.sidebar nav a .label{ white-space:nowrap; }
+.sidebar nav a .label span{ display:inline-block; vertical-align:baseline; }
+.sidebar nav a .label span.ws{ display:inline-block; width:.5ch; }
+
+/* ===== 메인 컨텐츠 영역 ===== */
+.content{
+  flex:1 1 auto;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden; 
+  min-height:0;    
+}
+
+/* 상단 제목 바 */
+.topbar{
+  flex:0 0 auto;     
+  background:#fff;
+  border-bottom:1px solid #eee;
+  border-radius:0;
+  padding:20px 24px;
+  z-index:5;
+  margin:0;
+}
+.page-title{
+  margin:0;
+  font-size:22px;
+  font-weight:800;
+  letter-spacing:.2px;
+}
+
+/* 본문: 남은 높이 100% 차지, 내부만 스크롤 허용 */
+.page-body{
+  flex:1 1 auto;     
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;    
+  min-height:0;          
+  margin-top:0;
+}
+
+/* 카드/그리드 유틸 */
+.card{ background:#fff; border:1px solid #eee; border-radius:12px; padding:16px; }
+.row{ display:flex; gap:16px; }
+.col{ flex:1; }
+
+/* 유틸 */
+.list-item{ padding:8px 10px; border-radius:8px; cursor:pointer; }
+.list-item:hover{ background:#f7f7f7; }
+.small{ font-size:12px; color:#666; }
+.btn{ background:#111; color:#fff; border:0; padding:10px 14px; border-radius:10px; cursor:pointer; }
+.btn.secondary{ background:#eee; color:#111; }
+.form-row{ display:flex; gap:8px; margin-bottom:8px; }
+input,select{ border:1px solid #ddd; border-radius:8px; padding:10px; }
+pre{ white-space:pre-wrap; word-break:break-word; }
+
+/* ===== 좌측 메뉴 글자 이펙트 ===== */
+.sidebar nav a .label span{ transform:translateY(0); opacity:1; }
+.sidebar nav a.letter-anim .label span{ animation:side-pop .35s ease forwards; }
+.sidebar nav a.letter-anim .label span:nth-child(1){animation-delay:.00s}
+.sidebar nav a.letter-anim .label span:nth-child(2){animation-delay:.02s}
+.sidebar nav a.letter-anim .label span:nth-child(3){animation-delay:.04s}
+.sidebar nav a.letter-anim .label span:nth-child(4){animation-delay:.06s}
+.sidebar nav a.letter-anim .label span:nth-child(5){animation-delay:.08s}
+.sidebar nav a.letter-anim .label span:nth-child(6){animation-delay:.10s}
+.sidebar nav a.letter-anim .label span:nth-child(7){animation-delay:.12s}
+.sidebar nav a.letter-anim .label span:nth-child(8){animation-delay:.14s}
+.sidebar nav a.letter-anim .label span:nth-child(9){animation-delay:.16s}
+.sidebar nav a.letter-anim .label span:nth-child(10){animation-delay:.18s}
+.sidebar nav a.letter-anim .label span:nth-child(11){animation-delay:.20s}
+.sidebar nav a.letter-anim .label span:nth-child(12){animation-delay:.22s}
+
+@keyframes side-pop{
+  0%   { transform:translateY(0);    opacity:1; }
+  40%  { transform:translateY(-6px); opacity:.9; }
+  100% { transform:translateY(0);    opacity:1; }
+}
